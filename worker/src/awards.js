@@ -1,13 +1,14 @@
 // Approved public recognition badges.
 // Add an entry only after RAPTURE project maintainers approve the award.
 export const AWARDS = [
-  // { username: "github-login", project: "geryon-recon", role: "tester" }
+  { username: "Zokl1nk", project: "new-horizon", role: "tester" }
 ];
 
 export const PROJECTS = {
   "geryon-recon": "Geryon Recon",
   "iris": "IRIS",
-  "rapture-sign": "RAPTURE Sign"
+  "rapture-sign": "RAPTURE Sign",
+  "new-horizon": "New HORIZON: Legacy of GERYON"
 };
 
 export const ROLES = {
