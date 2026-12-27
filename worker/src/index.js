@@ -184,13 +184,11 @@ export default {
         return response(result.error, result.status, "text/plain; charset=utf-8", { "Cache-Control": "no-store" });
       }
       const label = metric === "release" ? "release" : metric;
-      return badgeFromUrl(url, label, result.value === "0" ? "0" : result.value).status === 200
-        ? response(renderBadge(label, result.value, {
-            color: url.searchParams.get("color") || result.color,
-            labelColor: url.searchParams.get("labelColor"),
-            style: url.searchParams.get("style") || "flat-square"
-          }))
-        : response("Unable to render badge", 500, "text/plain; charset=utf-8");
+      return response(renderBadge(label, result.value, {
+        color: url.searchParams.get("color") || result.color,
+        labelColor: url.searchParams.get("labelColor"),
+        style: url.searchParams.get("style") || "flat-square"
+      }));
     }
 
     const match = url.pathname.match(/^\/badge\/([^/]+)\/([^/]+)$/);
