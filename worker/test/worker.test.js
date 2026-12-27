@@ -19,7 +19,7 @@ test("badge endpoint returns accessible SVG", async () => {
   );
   const body = await response.text();
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("content-type"), /image\/svg\+xml/);
+  assert.match(response.headers.get("content-type"), /image\\/svg\\+xml/);
   assert.match(body, /<svg/);
   assert.match(body, /RAPTURE: Signature/);
 });
@@ -49,7 +49,6 @@ test("unsupported methods return 405", async () => {
   assert.equal(response.status, 405);
 });
 
-
 test("GitHub stars endpoint renders a dynamic badge", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify({
@@ -67,8 +66,49 @@ test("GitHub stars endpoint renders a dynamic badge", async () => {
     );
     const body = await response.text();
     assert.equal(response.status, 200);
-    assert.match(response.headers.get("content-type"), /image\/svg\+xml/);
+    assert.match(response.headers.get("content-type"), /image\\/svg\\+xml/);
     assert.match(body, /stars: 42/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("GitHub build endpoint reports the latest successful workflow", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async url => {
+    assert.match(String(url), /actions\\/workflows\\/ci\\.yml\\/runs/);
+    return new Response(JSON.stringify({
+      workflow_runs: [{ status: "completed", conclusion: "success" }]
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://sign.example/github/annsterdam2000-oss/RAPTURE-Sign/build"),
+      env,
+      ctx
+    );
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /build: passing/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("GitHub updated endpoint displays the last push date", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    pushed_at: "2026-12-27T13:14:07Z"
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://sign.example/github/annsterdam2000-oss/RAPTURE-Sign/updated"),
+      env,
+      ctx
+    );
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /updated: 2026-12-27/);
   } finally {
     globalThis.fetch = originalFetch;
   }
