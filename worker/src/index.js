@@ -110,7 +110,7 @@ async function getGitHubMetric(owner, repo, metric) {
 
   try {
     if (metric === "build") {
-      const result = await fetchGitHubJson(`${base}/actions/workflows/ci.yml/runs?per_page=1`);
+      const result = await fetchGitHubJson(`${base}/actions/runs?per_page=1`);
       if (result.error) {
         if (result.status === 404) return { value: "not configured", color: "gray" };
         return result;
