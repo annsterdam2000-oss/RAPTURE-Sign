@@ -19,7 +19,7 @@ test("badge endpoint returns accessible SVG", async () => {
   );
   const body = await response.text();
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("content-type"), /image\\/svg\\+xml/);
+  assert.match(response.headers.get("content-type"), /image\/svg\+xml/);
   assert.match(body, /<svg/);
   assert.match(body, /RAPTURE: Signature/);
 });
@@ -66,7 +66,7 @@ test("GitHub stars endpoint renders a dynamic badge", async () => {
     );
     const body = await response.text();
     assert.equal(response.status, 200);
-    assert.match(response.headers.get("content-type"), /image\\/svg\\+xml/);
+    assert.match(response.headers.get("content-type"), /image\/svg\+xml/);
     assert.match(body, /stars: 42/);
   } finally {
     globalThis.fetch = originalFetch;
@@ -76,7 +76,7 @@ test("GitHub stars endpoint renders a dynamic badge", async () => {
 test("GitHub build endpoint reports the latest successful workflow", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async url => {
-    assert.match(String(url), /actions\\/workflows\\/ci\\.yml\\/runs/);
+    assert.match(String(url), /actions\/workflows\/ci\.yml\/runs/);
     return new Response(JSON.stringify({
       workflow_runs: [{ status: "completed", conclusion: "success" }]
     }), { status: 200, headers: { "Content-Type": "application/json" } });
