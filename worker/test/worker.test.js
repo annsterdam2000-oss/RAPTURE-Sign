@@ -48,3 +48,45 @@ test("unsupported methods return 405", async () => {
   );
   assert.equal(response.status, 405);
 });
+
+
+test("GitHub stars endpoint renders a dynamic badge", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    stargazers_count: 42,
+    forks_count: 7,
+    open_issues_count: 3,
+    license: { spdx_id: "MIT" }
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://sign.example/github/annsterdam2000-oss/RAPTURE-Sign/stars"),
+      env,
+      ctx
+    );
+    const body = await response.text();
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /image\/svg\+xml/);
+    assert.match(body, /stars: 42/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("GitHub endpoint handles missing repositories", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("Not Found", { status: 404 });
+
+  try {
+    const response = await worker.fetch(
+      new Request("https://sign.example/github/unknown/missing/stars"),
+      env,
+      ctx
+    );
+    assert.equal(response.status, 404);
+    assert.match(await response.text(), /not found/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
