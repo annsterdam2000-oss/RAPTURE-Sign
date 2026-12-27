@@ -81,34 +81,65 @@ function badgeFromUrl(url, label, message) {
   }));
 }
 
+async function fetchGitHubJson(endpoint) {
+  const upstream = await fetch(endpoint, {
+    headers: {
+      "Accept": "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "RAPTURE-Sign"
+    },
+    cf: { cacheTtl: 900, cacheEverything: true }
+  });
+
+  if (upstream.status === 403 || upstream.status === 429) {
+    return { error: "GitHub API rate limit reached; try again later", status: 503 };
+  }
+  if (upstream.status === 404) return { error: "Repository or resource not found", status: 404 };
+  if (!upstream.ok) return { error: "GitHub API request failed", status: 502 };
+
+  return { data: await upstream.json() };
+}
+
 async function getGitHubMetric(owner, repo, metric) {
   const safePart = /^[A-Za-z0-9_.-]{1,100}$/;
   if (!safePart.test(owner) || !safePart.test(repo) || owner.startsWith(".") || repo.startsWith(".")) {
     return { error: "Invalid repository name", status: 400 };
   }
 
-  const isRelease = metric === "release";
-  const endpoint = isRelease
-    ? `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/releases/latest`
-    : `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  const base = `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
   try {
-    const upstream = await fetch(endpoint, {
-      headers: {
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "RAPTURE-Sign"
-      },
-      cf: { cacheTtl: 900, cacheEverything: true }
-    });
+    if (metric === "build") {
+      const result = await fetchGitHubJson(`${base}/actions/workflows/ci.yml/runs?per_page=1`);
+      if (result.error) {
+        if (result.status === 404) return { value: "not configured", color: "gray" };
+        return result;
+      }
 
-    if (upstream.status === 404) return { error: "Repository or release not found", status: 404 };
-    if (upstream.status === 403 || upstream.status === 429) {
-      return { error: "GitHub API rate limit reached; try again later", status: 503 };
+      const run = result.data.workflow_runs?.[0];
+      if (!run) return { value: "not run", color: "gray" };
+      if (run.status !== "completed") return { value: "running", color: "yellow" };
+
+      const states = {
+        success: ["passing", "green"],
+        failure: ["failing", "red"],
+        cancelled: ["cancelled", "gray"],
+        timed_out: ["timed out", "red"],
+        action_required: ["action required", "orange"],
+        neutral: ["neutral", "gray"],
+        skipped: ["skipped", "gray"]
+      };
+      const [value, color] = states[run.conclusion] || ["unknown", "gray"];
+      return { value, color };
     }
-    if (!upstream.ok) return { error: "GitHub API request failed", status: 502 };
 
-    const data = await upstream.json();
+    const isRelease = metric === "release";
+    const result = await fetchGitHubJson(
+      isRelease ? `${base}/releases/latest` : base
+    );
+    if (result.error) return result;
+
+    const data = result.data;
     let value;
     let color = "rapture";
 
@@ -133,8 +164,12 @@ async function getGitHubMetric(owner, repo, metric) {
         value = data.tag_name;
         color = "green";
         break;
+      case "updated":
+        value = data.pushed_at ? new Date(data.pushed_at).toISOString().slice(0, 10) : "unknown";
+        color = "blue";
+        break;
       default:
-        return { error: "Unsupported metric. Use stars, forks, issues, license or release", status: 400 };
+        return { error: "Unsupported metric. Use stars, forks, issues, license, release, build or updated", status: 400 };
     }
 
     return { value: String(value ?? "n/a"), color };
@@ -157,7 +192,7 @@ pre{padding:16px;overflow:auto}.mark{color:#b18a36}a{color:#d2b56c}
 <p>SVG-бейджи для README и проектов. Поддерживаются статические и динамические данные GitHub.</p>
 <h2>Обычный бейдж</h2><pre>/badge/{label}/{message}?color=rapture</pre>
 <h2>GitHub-бейдж</h2><pre>/github/{owner}/{repo}/{metric}</pre>
-<p>Метрики: <code>stars</code>, <code>forks</code>, <code>issues</code>, <code>license</code>, <code>release</code>.</p>
+<p>Метрики: <code>stars</code>, <code>forks</code>, <code>issues</code>, <code>license</code>, <code>release</code>, <code>build</code>, <code>updated</code>.</p>
 <p>Данные GitHub кэшируются на стороне Cloudflare. Авторизация GitHub не требуется для публичных репозиториев.</p>
 </body></html>`;
 }
@@ -176,15 +211,14 @@ export default {
       return response(page(), 200, "text/html; charset=utf-8");
     }
 
-    const githubMatch = url.pathname.match(/^\/github\/([^/]+)\/([^/]+)\/(stars|forks|issues|license|release)$/);
+    const githubMatch = url.pathname.match(/^\/github\/([^/]+)\/([^/]+)\/(stars|forks|issues|license|release|build|updated)$/);
     if (githubMatch) {
       const [, owner, repo, metric] = githubMatch;
       const result = await getGitHubMetric(owner, repo, metric);
       if (result.error) {
         return response(result.error, result.status, "text/plain; charset=utf-8", { "Cache-Control": "no-store" });
       }
-      const label = metric === "release" ? "release" : metric;
-      return response(renderBadge(label, result.value, {
+      return response(renderBadge(metric, result.value, {
         color: url.searchParams.get("color") || result.color,
         labelColor: url.searchParams.get("labelColor"),
         style: url.searchParams.get("style") || "flat-square"
