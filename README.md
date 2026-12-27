@@ -57,7 +57,7 @@
 | `issues` | Открытые issues и pull requests (значение GitHub API) |
 | `license` | SPDX-лицензия или `none` |
 | `release` | Тег последнего опубликованного релиза |
-| `build` | Последний запуск workflow `ci.yml`: passing, failing, running и другие состояния |
+| `build` | Последний запуск GitHub Actions workflow в репозитории: passing, failing, running и другие состояния |
 | `updated` | Дата последнего push в репозиторий (UTC) |
 
 Примеры для Geryon Recon:
@@ -69,7 +69,7 @@
 ![Last update](https://rapture-sign.annsterdam2000.workers.dev/github/annsterdam2000-oss/geryon-recon/updated)
 ```
 
-Для бейджа `build` в репозитории должен существовать GitHub Actions workflow с именем файла `ci.yml`. Если workflow ещё не создан или не запускался, бейдж покажет соответствующее состояние.
+Для бейджа `build` в репозитории должен быть настроен хотя бы один GitHub Actions workflow и должен состояться его запуск. Бейдж отображает состояние последнего запуска среди workflow репозитория.
 
 Можно переопределить цвет и стиль:
 
