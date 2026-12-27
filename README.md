@@ -2,88 +2,95 @@
 
 Собственный сервис генерации SVG-бейджей для README, профилей и проектов RAPTURE.
 
-**Без внешних библиотек. Без зависимости от Shields.io.** Генерация SVG выполняется непосредственно в Cloudflare Worker.
+**Без внешних библиотек в Worker и без зависимости от Shields.io.** SVG формируется непосредственно в Cloudflare Worker.
 
 ## Возможности
 
-- SVG-бейджи по URL.
-- Настраиваемые подпись и значение.
-- Цвета из палитры или HEX.
-- Три варианта формы.
-- CORS для встраивания на внешние сайты.
-- Короткий cache для быстрой отдачи.
-- Endpoint проверки состояния.
+- SVG-бейджи по URL с настраиваемой подписью, значением и цветами.
+- Стили `flat`, `flat-square`, `round`.
+- Динамические бейджи для публичных GitHub-репозиториев.
+- Кэширование ответов GitHub на стороне Cloudflare.
+- CORS и endpoint проверки состояния.
 
 ## Быстрый старт
 
-После публикации Worker:
+Обычный бейдж:
 
 ```md
-![RAPTURE Sign](https://YOUR-WORKER.workers.dev/badge/RAPTURE/Signature?color=rapture)
+![RAPTURE Sign](https://rapture-sign.annsterdam2000.workers.dev/badge/RAPTURE/Signature?color=rapture)
 ```
 
-Пример с настройками:
+Динамический GitHub-бейдж:
 
 ```md
-![Build](https://YOUR-WORKER.workers.dev/badge/Build/Passing?color=green&labelColor=292929&style=flat-square)
+![Stars](https://rapture-sign.annsterdam2000.workers.dev/github/annsterdam2000-oss/RAPTURE-Sign/stars)
 ```
 
 ## API
 
-### `GET /badge/{label}/{message}`
+### Обычный бейдж
 
-Создаёт SVG-бейдж.
+`GET /badge/{label}/{message}`
 
-| Параметр | Назначение | Значение по умолчанию |
+Параметры:
+
+| Параметр | Назначение | По умолчанию |
 |---|---|---|
 | `color` | Цвет правой части | `#b18a36` |
 | `labelColor` | Цвет левой части | `#292929` |
 | `style` | Форма бейджа | `flat` |
 
-Поддерживаемые стили: `flat`, `flat-square`, `round`.
+Именованные цвета: `black`, `gray`, `blue`, `green`, `yellow`, `orange`, `red`, `purple`, `gold`, `white`, `rapture`. Также поддерживается HEX: `#RGB` и `#RRGGBB`.
 
-Именованные цвета: `black`, `gray`, `blue`, `green`, `yellow`, `orange`, `red`, `purple`, `gold`, `white`, `rapture`.
+### Динамические GitHub-бейджи
 
-Также поддерживается HEX в формате `#RGB` или `#RRGGBB`.
+`GET /github/{owner}/{repo}/{metric}`
+
+Поддерживаемые метрики:
+
+| Метрика | Значение |
+|---|---|
+| `stars` | Количество звёзд |
+| `forks` | Количество форков |
+| `issues` | Открытые issues и pull requests (значение GitHub API) |
+| `license` | SPDX-лицензия или `none` |
+| `release` | Тег последнего опубликованного релиза |
+
+Примеры для Geryon Recon:
+
+```md
+![Stars](https://rapture-sign.annsterdam2000.workers.dev/github/annsterdam2000-oss/geryon-recon/stars)
+![License](https://rapture-sign.annsterdam2000.workers.dev/github/annsterdam2000-oss/geryon-recon/license)
+![Latest release](https://rapture-sign.annsterdam2000.workers.dev/github/annsterdam2000-oss/geryon-recon/release)
+```
+
+Можно переопределить цвет и стиль:
+
+```md
+![Stars](https://rapture-sign.annsterdam2000.workers.dev/github/annsterdam2000-oss/geryon-recon/stars?color=gold&style=flat-square)
+```
+
+GitHub API используется без токена для публичных репозиториев. Поэтому действуют его ограничения на анонимные запросы; Cloudflare кэширует ответы, чтобы сократить число обращений. Если GitHub вернёт ограничение частоты запросов, сервис ответит ошибкой 503 — это не означает, что репозиторий недоступен.
 
 ### Служебные маршруты
 
-- `GET /` — краткая страница сервиса.
+- `GET /` — страница сервиса.
 - `GET /health` — JSON-статус.
 
 ## Локальный запуск
 
-Требуется Node.js и Wrangler:
+Требуется Node.js:
 
 ```bash
-npm install --save-dev wrangler
-npx wrangler dev
+npm install
+npm test
+npm run dev
 ```
 
-Откройте адрес, который покажет Wrangler. Например:
-
-```text
-http://localhost:8787/badge/RAPTURE/Signature?color=rapture
-```
-
-## Публикация в Cloudflare Workers
+## Публикация
 
 ```bash
-npx wrangler deploy
-```
-
-После публикации Wrangler покажет URL Worker. Его можно сразу использовать в Markdown.
-
-## Структура
-
-```text
-RAPTURE-Sign/
-├── worker/
-│   └── src/
-│       └── index.js
-├── wrangler.toml
-├── LICENSE
-└── README.md
+npm run deploy
 ```
 
 ## Лицензия
