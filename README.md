@@ -9,6 +9,8 @@
 - SVG-бейджи по URL с настраиваемой подписью, значением и цветами.
 - Стили `flat`, `flat-square`, `round`.
 - Динамические бейджи для публичных GitHub-репозиториев.
+- Статус последнего GitHub Actions workflow и дата последнего push.
+- Автоматический CI: тесты запускаются при push и pull request в `main`.
 - Кэширование ответов GitHub на стороне Cloudflare.
 - CORS и endpoint проверки состояния.
 
@@ -24,6 +26,8 @@
 
 ```md
 ![Stars](https://rapture-sign.annsterdam2000.workers.dev/github/annsterdam2000-oss/RAPTURE-Sign/stars)
+![Build](https://rapture-sign.annsterdam2000.workers.dev/github/annsterdam2000-oss/RAPTURE-Sign/build)
+![Last update](https://rapture-sign.annsterdam2000.workers.dev/github/annsterdam2000-oss/RAPTURE-Sign/updated)
 ```
 
 ## API
@@ -46,8 +50,6 @@
 
 `GET /github/{owner}/{repo}/{metric}`
 
-Поддерживаемые метрики:
-
 | Метрика | Значение |
 |---|---|
 | `stars` | Количество звёзд |
@@ -55,6 +57,8 @@
 | `issues` | Открытые issues и pull requests (значение GitHub API) |
 | `license` | SPDX-лицензия или `none` |
 | `release` | Тег последнего опубликованного релиза |
+| `build` | Последний запуск workflow `ci.yml`: passing, failing, running и другие состояния |
+| `updated` | Дата последнего push в репозиторий (UTC) |
 
 Примеры для Geryon Recon:
 
@@ -62,7 +66,10 @@
 ![Stars](https://rapture-sign.annsterdam2000.workers.dev/github/annsterdam2000-oss/geryon-recon/stars)
 ![License](https://rapture-sign.annsterdam2000.workers.dev/github/annsterdam2000-oss/geryon-recon/license)
 ![Latest release](https://rapture-sign.annsterdam2000.workers.dev/github/annsterdam2000-oss/geryon-recon/release)
+![Last update](https://rapture-sign.annsterdam2000.workers.dev/github/annsterdam2000-oss/geryon-recon/updated)
 ```
+
+Для бейджа `build` в репозитории должен существовать GitHub Actions workflow с именем файла `ci.yml`. Если workflow ещё не создан или не запускался, бейдж покажет соответствующее состояние.
 
 Можно переопределить цвет и стиль:
 
