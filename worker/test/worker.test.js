@@ -76,7 +76,7 @@ test("GitHub stars endpoint renders a dynamic badge", async () => {
 test("GitHub build endpoint reports the latest successful workflow", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async url => {
-    assert.match(String(url), /actions\/workflows\/ci\.yml\/runs/);
+    assert.match(String(url), /actions\/runs\?per_page=1/);
     return new Response(JSON.stringify({
       workflow_runs: [{ status: "completed", conclusion: "success" }]
     }), { status: 200, headers: { "Content-Type": "application/json" } });
