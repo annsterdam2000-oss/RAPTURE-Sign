@@ -1,3 +1,5 @@
+import { AWARDS, PROJECTS, ROLES } from "./awards.js";
+
 const COLORS = {
   black: "#151515", gray: "#555555", grey: "#555555", blue: "#2563eb",
   green: "#16803c", yellow: "#b7791f", orange: "#c05621", red: "#c53030",
@@ -178,6 +180,34 @@ async function getGitHubMetric(owner, repo, metric) {
   }
 }
 
+
+function getMemberAward(project, username, role) {
+  if (!/^[A-Za-z0-9-]{1,39}$/.test(username) ||
+      !/^[a-z0-9-]{1,60}$/.test(project) ||
+      !/^[a-z-]{1,30}$/.test(role)) {
+    return { error: "Invalid member badge path", status: 400 };
+  }
+
+  const projectName = PROJECTS[project];
+  const roleInfo = ROLES[role];
+  if (!projectName || !roleInfo) {
+    return { error: "Unknown project or role", status: 404 };
+  }
+
+  const approved = AWARDS.some(entry =>
+    entry.username.toLowerCase() === username.toLowerCase() &&
+    entry.project === project &&
+    entry.role === role
+  );
+  if (!approved) return { error: "This recognition badge has not been issued", status: 404 };
+
+  return {
+    label: projectName,
+    message: roleInfo.label,
+    color: roleInfo.color
+  };
+}
+
 function page() {
   return `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -191,9 +221,9 @@ pre{padding:16px;overflow:auto}.mark{color:#b18a36}a{color:#d2b56c}
 <h1>RAPTURE <span class="mark">Sign</span></h1>
 <p>SVG-бейджи для README и проектов. Поддерживаются статические и динамические данные GitHub.</p>
 <h2>Обычный бейдж</h2><pre>/badge/{label}/{message}?color=rapture</pre>
-<h2>GitHub-бейдж</h2><pre>/github/{owner}/{repo}/{metric}</pre>
+<h2>GitHub-бейдж</h2><pre>/github/{owner}/{repo}/{metric}</pre>\n<h2>Бейдж участника</h2><pre>/member/{project}/{github-username}/{role}</pre>
 <p>Метрики: <code>stars</code>, <code>forks</code>, <code>issues</code>, <code>license</code>, <code>release</code>, <code>build</code>, <code>updated</code>.</p>
-<p>Данные GitHub кэшируются на стороне Cloudflare. Авторизация GitHub не требуется для публичных репозиториев.</p>
+<p>Роли участников выдаются вручную через закрытый список одобренных наград. Данные GitHub кэшируются на стороне Cloudflare. Авторизация GitHub не требуется для публичных репозиториев.</p>
 </body></html>`;
 }
 
@@ -209,6 +239,21 @@ export default {
     }
     if (url.pathname === "/" || url.pathname === "/index.html") {
       return response(page(), 200, "text/html; charset=utf-8");
+    }
+
+
+    const memberMatch = url.pathname.match(/^\/member\/([^/]+)\/([^/]+)\/([^/]+)$/);
+    if (memberMatch) {
+      const [, project, username, role] = memberMatch;
+      const award = getMemberAward(project, username, role);
+      if (award.error) {
+        return response(award.error, award.status, "text/plain; charset=utf-8", { "Cache-Control": "no-store" });
+      }
+      return response(renderBadge(award.label, award.message, {
+        color: url.searchParams.get("color") || award.color,
+        labelColor: url.searchParams.get("labelColor") || "#292929",
+        style: url.searchParams.get("style") || "flat-square"
+      }));
     }
 
     const githubMatch = url.pathname.match(/^\/github\/([^/]+)\/([^/]+)\/(stars|forks|issues|license|release|build|updated)$/);
