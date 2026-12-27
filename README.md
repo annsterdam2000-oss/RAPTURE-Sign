@@ -103,3 +103,18 @@ npm run deploy
 ## Лицензия
 
 MIT. См. [LICENSE](LICENSE).
+
+
+## Member recognition badges
+
+RAPTURE Sign can issue project-specific recognition badges to approved GitHub users.
+
+```markdown
+![Geryon Recon Tester](https://rapture-sign.annsterdam2000.workers.dev/member/geryon-recon/GITHUB_USERNAME/tester)
+```
+
+Supported projects: `geryon-recon`, `iris`, `rapture-sign`.
+
+Supported roles: `contributor`, `tester`, `maintainer`, `special-thanks`.
+
+Badges are issued manually by adding an approved entry to `worker/src/awards.js`. An unlisted username receives HTTP 404; users cannot grant themselves a role by changing the URL.
