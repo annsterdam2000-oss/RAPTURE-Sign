@@ -130,3 +130,22 @@ test("GitHub endpoint handles missing repositories", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+test("member badge is not issued without maintainer approval", async () => {
+  const response = await worker.fetch(
+    new Request("https://sign.example/member/geryon-recon/example-user/tester"),
+    env,
+    ctx
+  );
+  assert.equal(response.status, 404);
+  assert.match(await response.text(), /not been issued/i);
+});
+
+test("member badge rejects unknown roles", async () => {
+  const response = await worker.fetch(
+    new Request("https://sign.example/member/geryon-recon/example-user/admin"),
+    env,
+    ctx
+  );
+  assert.equal(response.status, 404);
+});
