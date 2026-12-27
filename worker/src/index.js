@@ -1,19 +1,11 @@
 const COLORS = {
-  black: "#151515",
-  gray: "#555555",
-  grey: "#555555",
-  blue: "#2563eb",
-  green: "#16803c",
-  yellow: "#b7791f",
-  orange: "#c05621",
-  red: "#c53030",
-  purple: "#7046a8",
-  gold: "#b18a36",
-  white: "#f4f4f4",
-  "rapture": "#b18a36"
+  black: "#151515", gray: "#555555", grey: "#555555", blue: "#2563eb",
+  green: "#16803c", yellow: "#b7791f", orange: "#c05621", red: "#c53030",
+  purple: "#7046a8", gold: "#b18a36", white: "#f4f4f4", rapture: "#b18a36"
 };
 
 const STYLES = new Set(["flat", "flat-square", "round"]);
+const GITHUB_API = "https://api.github.com";
 
 function escapeXml(value) {
   return String(value).replace(/[&<>"']/g, char => ({
@@ -48,8 +40,6 @@ function renderBadge(label, message, options = {}) {
   const width = labelWidth + messageWidth;
   const height = 20;
   const radius = style === "round" ? 5 : style === "flat-square" ? 0 : 3;
-  const leftRadius = radius;
-  const rightRadius = radius;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" role="img" aria-label="${escapeXml(label)}: ${escapeXml(message)}">
   <title>${escapeXml(label)}: ${escapeXml(message)}</title>
@@ -70,40 +60,105 @@ function renderBadge(label, message, options = {}) {
 </svg>`;
 }
 
-function response(body, status = 200, contentType = "image/svg+xml; charset=utf-8") {
+function response(body, status = 200, contentType = "image/svg+xml; charset=utf-8", extraHeaders = {}) {
   return new Response(body, {
     status,
     headers: {
       "Content-Type": contentType,
       "Cache-Control": "public, max-age=300, s-maxage=3600",
       "X-Content-Type-Options": "nosniff",
-      "Access-Control-Allow-Origin": "*"
+      "Access-Control-Allow-Origin": "*",
+      ...extraHeaders
     }
   });
 }
 
+function badgeFromUrl(url, label, message) {
+  return response(renderBadge(label, message, {
+    color: url.searchParams.get("color"),
+    labelColor: url.searchParams.get("labelColor"),
+    style: url.searchParams.get("style")
+  }));
+}
+
+async function getGitHubMetric(owner, repo, metric) {
+  const safePart = /^[A-Za-z0-9_.-]{1,100}$/;
+  if (!safePart.test(owner) || !safePart.test(repo) || owner.startsWith(".") || repo.startsWith(".")) {
+    return { error: "Invalid repository name", status: 400 };
+  }
+
+  const isRelease = metric === "release";
+  const endpoint = isRelease
+    ? `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/releases/latest`
+    : `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+
+  try {
+    const upstream = await fetch(endpoint, {
+      headers: {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "RAPTURE-Sign"
+      },
+      cf: { cacheTtl: 900, cacheEverything: true }
+    });
+
+    if (upstream.status === 404) return { error: "Repository or release not found", status: 404 };
+    if (upstream.status === 403 || upstream.status === 429) {
+      return { error: "GitHub API rate limit reached; try again later", status: 503 };
+    }
+    if (!upstream.ok) return { error: "GitHub API request failed", status: 502 };
+
+    const data = await upstream.json();
+    let value;
+    let color = "rapture";
+
+    switch (metric) {
+      case "stars":
+        value = data.stargazers_count;
+        color = "gold";
+        break;
+      case "forks":
+        value = data.forks_count;
+        color = "blue";
+        break;
+      case "issues":
+        value = data.open_issues_count;
+        color = "orange";
+        break;
+      case "license":
+        value = data.license?.spdx_id || "none";
+        color = "purple";
+        break;
+      case "release":
+        value = data.tag_name;
+        color = "green";
+        break;
+      default:
+        return { error: "Unsupported metric. Use stars, forks, issues, license or release", status: 400 };
+    }
+
+    return { value: String(value ?? "n/a"), color };
+  } catch {
+    return { error: "Unable to reach GitHub API", status: 502 };
+  }
+}
+
 function page() {
   return `<!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RAPTURE Sign</title>
 <style>
 :root{color-scheme:dark;font:15px/1.6 system-ui,sans-serif;background:#101010;color:#e8e5dc}
 body{max-width:760px;margin:10vh auto;padding:24px}h1{font-size:clamp(2rem,7vw,4rem);letter-spacing:-.06em;margin:0}
 p{color:#aaa}code,pre{background:#1b1b1b;border:1px solid #333;border-radius:6px;padding:3px 7px}
-pre{padding:16px;overflow:auto}.mark{color:#b18a36}.sample{margin:28px 0}
-a{color:#d2b56c}
-</style></head>
-<body>
+pre{padding:16px;overflow:auto}.mark{color:#b18a36}a{color:#d2b56c}
+</style></head><body>
 <h1>RAPTURE <span class="mark">Sign</span></h1>
-<p>Лёгкий генератор SVG-бейджей. Без внешних библиотек и зависимости от Shields.io.</p>
-<div class="sample"><img src="/badge/RAPTURE/Signature?color=rapture" alt="RAPTURE Signature"></div>
-<h2>Использование</h2>
-<pre>![RAPTURE](https://YOUR-WORKER.workers.dev/badge/RAPTURE/Signature?color=rapture)</pre>
-<p>Формат: <code>/badge/{label}/{message}</code></p>
-<p>Параметры: <code>color</code>, <code>labelColor</code>, <code>style</code>.</p>
-<p>Доступные стили: <code>flat</code>, <code>flat-square</code>, <code>round</code>.</p>
+<p>SVG-бейджи для README и проектов. Поддерживаются статические и динамические данные GitHub.</p>
+<h2>Обычный бейдж</h2><pre>/badge/{label}/{message}?color=rapture</pre>
+<h2>GitHub-бейдж</h2><pre>/github/{owner}/{repo}/{metric}</pre>
+<p>Метрики: <code>stars</code>, <code>forks</code>, <code>issues</code>, <code>license</code>, <code>release</code>.</p>
+<p>Данные GitHub кэшируются на стороне Cloudflare. Авторизация GitHub не требуется для публичных репозиториев.</p>
 </body></html>`;
 }
 
@@ -113,6 +168,7 @@ export default {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return response("Method not allowed", 405, "text/plain; charset=utf-8");
     }
+
     if (url.pathname === "/health") {
       return response(JSON.stringify({ status: "ok", service: "RAPTURE Sign" }), 200, "application/json; charset=utf-8");
     }
@@ -120,22 +176,35 @@ export default {
       return response(page(), 200, "text/html; charset=utf-8");
     }
 
+    const githubMatch = url.pathname.match(/^\/github\/([^/]+)\/([^/]+)\/(stars|forks|issues|license|release)$/);
+    if (githubMatch) {
+      const [, owner, repo, metric] = githubMatch;
+      const result = await getGitHubMetric(owner, repo, metric);
+      if (result.error) {
+        return response(result.error, result.status, "text/plain; charset=utf-8", { "Cache-Control": "no-store" });
+      }
+      const label = metric === "release" ? "release" : metric;
+      return badgeFromUrl(url, label, result.value === "0" ? "0" : result.value).status === 200
+        ? response(renderBadge(label, result.value, {
+            color: url.searchParams.get("color") || result.color,
+            labelColor: url.searchParams.get("labelColor"),
+            style: url.searchParams.get("style") || "flat-square"
+          }))
+        : response("Unable to render badge", 500, "text/plain; charset=utf-8");
+    }
+
     const match = url.pathname.match(/^\/badge\/([^/]+)\/([^/]+)$/);
     if (!match) {
-      return response("Not found. Use /badge/{label}/{message}", 404, "text/plain; charset=utf-8");
+      return response("Not found. Use /badge/{label}/{message} or /github/{owner}/{repo}/{metric}", 404, "text/plain; charset=utf-8");
     }
 
-    const label = decodeURIComponent(match[1]).slice(0, 40);
-    const message = decodeURIComponent(match[2]).slice(0, 60);
-    if (!label || !message) {
-      return response("Label and message are required", 400, "text/plain; charset=utf-8");
+    try {
+      const label = decodeURIComponent(match[1]).slice(0, 40);
+      const message = decodeURIComponent(match[2]).slice(0, 60);
+      if (!label || !message) return response("Label and message are required", 400, "text/plain; charset=utf-8");
+      return badgeFromUrl(url, label, message);
+    } catch {
+      return response("Malformed URL encoding", 400, "text/plain; charset=utf-8");
     }
-
-    const svg = renderBadge(label, message, {
-      color: url.searchParams.get("color"),
-      labelColor: url.searchParams.get("labelColor"),
-      style: url.searchParams.get("style")
-    });
-    return request.method === "HEAD" ? new Response(null, { status: 200, headers: { "Content-Type": "image/svg+xml; charset=utf-8" } }) : response(svg);
   }
 };
